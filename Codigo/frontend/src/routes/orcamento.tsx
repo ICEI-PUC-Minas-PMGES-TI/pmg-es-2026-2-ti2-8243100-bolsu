@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { apiFetch, apiJson } from '../lib/api'
+import { CATEGORIAS_GASTO } from '../lib/icones-gasto'
 import { useResumo } from '../lib/resumo'
 import { deslocarMes, percentual, reais, tituloDoMes } from '../lib/resumo-mes'
 import { mesAtual } from '../lib/simulacao'
@@ -12,17 +13,7 @@ export const Route = createFileRoute('/orcamento')({ component: Orcamento })
 
 type LimiteCategoria = { id: string; categoria: string; limite: number }
 
-// Mesmos nomes da tela de cadastro (é por eles que o resumo agrupa os gastos).
-const CATEGORIAS = [
-  { nome: 'RU / Bandejão', emoji: '🍽️' },
-  { nome: 'Lanches', emoji: '🍕' },
-  { nome: 'Transporte', emoji: '🚌' },
-  { nome: 'Rolês', emoji: '🍻' },
-  { nome: 'Xerox / Impressões', emoji: '🖨️' },
-  { nome: 'Materiais', emoji: '📚' },
-  { nome: 'Assinaturas', emoji: '🎧' },
-  { nome: 'Moradia', emoji: '🏠' },
-]
+const CATEGORIAS = CATEGORIAS_GASTO.map(({ nome, emoji }) => ({ nome, emoji }))
 
 // verde até 89%, laranja de 90% a 99%, vermelho a partir de 100%
 function situacao(gasto: number, limite: number) {

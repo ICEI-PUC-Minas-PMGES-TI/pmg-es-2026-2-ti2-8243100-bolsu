@@ -1,5 +1,6 @@
 package com.bolsu.BolsuAPI.dto;
 
+import com.bolsu.BolsuAPI.model.IconeGasto;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PastOrPresent;
@@ -24,5 +25,7 @@ public record GastoDTO(
         LocalDate data,
 
         @Size(max = 200, message = "A observação deve ter no máximo 200 caracteres")
-        String descricao) {
+        String descricao,
+
+        IconeGasto icone) {
 }

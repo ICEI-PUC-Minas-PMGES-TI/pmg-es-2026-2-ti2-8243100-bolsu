@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useResumo } from '../lib/resumo'
+import { CATEGORIAS_GASTO, ICONES_GASTO } from '../lib/icones-gasto'
 import { reais as brl } from '../lib/resumo-mes'
 import { mesAtual } from '../lib/simulacao'
 import { RegistrosRecentes } from '../components/registros-recentes'
@@ -38,6 +39,9 @@ const PERIODO_API: Record<Periodo, string> = { Semana: 'semana', Mês: 'mes', Se
 
 // visual de cada categoria (o banco guarda só o nome e o valor)
 const VISUAL: Record<string, { cor: string; icone: LucideIcon }> = {
+  ...Object.fromEntries(CATEGORIAS_GASTO.map(({ nome, cor, codigo }) => [
+    nome, { cor, icone: ICONES_GASTO[codigo].Icone },
+  ])),
   'RU / Bandejão': { cor: '#10b981', icone: Utensils },
   Lanches: { cor: '#f59e0b', icone: Pizza },
   Transporte: { cor: '#3b82f6', icone: Bus },
