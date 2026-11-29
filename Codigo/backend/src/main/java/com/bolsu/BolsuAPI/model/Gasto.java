@@ -15,6 +15,7 @@ public class Gasto {
     private double valor;
     private LocalDate data;
     private String descricao;
+    private IconeGasto icone;
 
     public Gasto(String categoria, double valor, LocalDate data, String descricao) {
         this.categoria = categoria;
@@ -36,4 +37,6 @@ public class Gasto {
     public void setData(LocalDate data) { this.data = data; }
     public String getDescricao() { return descricao; }
     public void setDescricao(String descricao) { this.descricao = descricao; }
+    public IconeGasto getIcone() { return icone; }
+    public void setIcone(IconeGasto icone) { this.icone = icone; }
 }

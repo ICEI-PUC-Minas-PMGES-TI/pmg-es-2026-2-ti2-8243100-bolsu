@@ -1,42 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import {
-  BookOpen,
-  Beer,
-  Bus,
-  Home,
-  Pizza,
-  Printer,
-  Smartphone,
-  Utensils,
-  type LucideIcon,
-} from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { apiJson } from '../lib/api'
+import {
+  CATEGORIAS_GASTO, ICONES_GASTO, codigoIconeValido, type CodigoIconeGasto,
+} from '../lib/icones-gasto'
 import '@/styles.css'
 
 export const Route = createFileRoute('/cadastro-gasto')({ component: CadastroGasto })
 
-type Categoria = {
-  id: number
-  nome: string
-  cor: string
-  fundo: string
-  icone: LucideIcon
-}
-
-const CATEGORIAS: Categoria[] = [
-  { id: 1, nome: 'RU / Bandejão', cor: '#059669', fundo: '#d1fae5', icone: Utensils },
-  { id: 2, nome: 'Lanches', cor: '#d97706', fundo: '#fef3c7', icone: Pizza },
-  { id: 3, nome: 'Transporte', cor: '#2563eb', fundo: '#dbeafe', icone: Bus },
-  { id: 4, nome: 'Rolês', cor: '#9333ea', fundo: '#f3e8ff', icone: Beer },
-  { id: 5, nome: 'Xerox / Impressões', cor: '#475569', fundo: '#e2e8f0', icone: Printer },
-  { id: 6, nome: 'Materiais', cor: '#e11d48', fundo: '#ffe4e6', icone: BookOpen },
-  { id: 7, nome: 'Assinaturas', cor: '#db2777', fundo: '#fce7f3', icone: Smartphone },
-  { id: 8, nome: 'Moradia', cor: '#4f46e5', fundo: '#e0e7ff', icone: Home },
-]
-
 type Modo = 'gasto' | 'entrada'
+type Categoria = (typeof CATEGORIAS_GASTO)[number]
+type Sugestao = { titulo: string; categoria?: Categoria; icone?: CodigoIconeGasto }
 
 function hoje() {
   const now = new Date()
@@ -50,12 +26,48 @@ function CadastroGasto() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [centavos, setCentavos] = useState(0)
-  const [categoriaId, setCategoriaId] = useState<number | null>(null)
-  const [observacao, setObservacao] = useState('')
+  const [categoriaManual, setCategoriaManual] = useState<Categoria | null>(null)
+  const [tituloGasto, setTituloGasto] = useState('')
+  const [descricaoEntrada, setDescricaoEntrada] = useState('')
+  const [sugestao, setSugestao] = useState<Sugestao | null>(null)
 
   const ehGasto = modo === 'gasto'
   const valor = centavos / 100
-  const podeRegistrar = valor > 0 && (!ehGasto || categoriaId !== null)
+  const titulo = tituloGasto.trim()
+  const sugestaoAtual = sugestao?.titulo === titulo ? sugestao : null
+  const buscandoCategoria = ehGasto && titulo.length >= 3 && !sugestaoAtual
+  const categoriaAutomatica = sugestaoAtual?.categoria
+  const categoria = categoriaAutomatica ?? categoriaManual
+  const podeRegistrar = valor > 0 && (!ehGasto || (!!categoria && !buscandoCategoria))
+  const iconeEscolhido = sugestaoAtual?.icone ?? categoria?.codigo
+  const IconeAtual = ICONES_GASTO[iconeEscolhido ?? 'GENERICO'].Icone
+
+  useEffect(() => {
+    if (!buscandoCategoria) return
+
+    const controller = new AbortController()
+    const atraso = window.setTimeout(async () => {
+      try {
+        const resposta = await apiJson<{ categoria: unknown; icone: unknown } | undefined>('/gastos/sugestao-categoria', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ titulo }),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(7500)]),
+        })
+        if (controller.signal.aborted) return
+        const categoria = CATEGORIAS_GASTO.find(({ nome }) => nome === resposta?.categoria)
+        const icone = resposta?.icone
+        setSugestao({ titulo, categoria, icone: categoria && codigoIconeValido(icone) ? icone : undefined })
+      } catch {
+        if (!controller.signal.aborted) setSugestao({ titulo })
+      }
+    }, 500)
+
+    return () => {
+      window.clearTimeout(atraso)
+      controller.abort()
+    }
+  }, [buscandoCategoria, titulo])
 
   const valorTexto =
     centavos > 0
@@ -79,9 +91,10 @@ function CadastroGasto() {
           method: 'POST',
           headers,
           body: JSON.stringify({
-            categoria: CATEGORIAS.find((c) => c.id === categoriaId)?.nome,
+            categoria: categoria?.nome,
             valor,
-            descricao: observacao.trim(),
+            descricao: titulo,
+            icone: iconeEscolhido,
             data: hoje(),
           }),
         })
@@ -89,7 +102,7 @@ function CadastroGasto() {
         await apiJson('/entradas', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ descricao: observacao.trim() || 'Entrada', valor, data: hoje() }),
+          body: JSON.stringify({ descricao: descricaoEntrada.trim() || 'Entrada', valor, data: hoje() }),
         })
       }
       // Chaves que começam com 'gastos' (lista, resumo, orçamento) são atualizadas juntas.
@@ -157,51 +170,99 @@ function CadastroGasto() {
       </div>
 
       <div className="flex flex-col gap-6">
+      <section>
+        <label htmlFor="descricao-registro" className="mb-3 block text-lg font-bold text-foreground">
+          {ehGasto ? 'Título do gasto (opcional)' : 'Descrição da entrada'}
+        </label>
+        <input
+          id="descricao-registro"
+          type="text"
+          maxLength={200}
+          value={ehGasto ? tituloGasto : descricaoEntrada}
+          onChange={(e) => {
+            if (ehGasto) {
+              const novoTitulo = e.target.value
+              if (novoTitulo.trim() !== titulo) {
+                setSugestao(null)
+                setCategoriaManual(null)
+              }
+              setTituloGasto(novoTitulo)
+            } else {
+              setDescricaoEntrada(e.target.value)
+            }
+          }}
+          placeholder={ehGasto ? 'Ex. Uber para a faculdade' : 'Ex. Mesada, estágio, freela'}
+          aria-describedby={ehGasto ? 'ajuda-categoria-gasto' : undefined}
+          className="w-full rounded-2xl border border-border bg-card px-4 py-3.5 text-sm text-foreground outline-none focus:border-primary"
+        />
+        {ehGasto && (
+          <p id="ajuda-categoria-gasto" className="mt-2 text-xs text-muted-foreground">
+            A IA usa o título para escolher a categoria. Evite incluir dados pessoais.
+          </p>
+        )}
+      </section>
+
       {/* Categorias (só para gasto) */}
       {ehGasto && (
         <section>
-          <h2 className="mb-3 text-lg font-bold text-foreground">Com o que você gastou?</h2>
-          <div className="grid grid-cols-4 gap-2.5">
-            {CATEGORIAS.map(({ id, nome, cor, fundo, icone: Icone }) => {
-              const selecionada = id === categoriaId
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setCategoriaId(id)}
-                  aria-pressed={selecionada}
-                  className={`flex flex-col items-center gap-2 rounded-2xl border bg-card px-1 py-3 shadow-sm transition-all ${
-                    selecionada ? 'border-primary ring-2 ring-primary' : 'border-border'
-                  }`}
-                >
-                  <span
-                    className="flex h-11 w-11 items-center justify-center rounded-full"
-                    style={{ backgroundColor: fundo, color: cor }}
-                  >
-                    <Icone size={20} />
-                  </span>
-                  <span className="min-h-[28px] text-center text-[11px] font-bold leading-tight text-foreground">{nome}</span>
-                </button>
-              )
-            })}
+          <div role="status">
+            {buscandoCategoria && (
+              <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <LoaderCircle size={22} className="motion-safe:animate-spin" aria-hidden="true" />
+                </span>
+                <p className="text-sm font-semibold text-foreground">A IA está escolhendo a categoria…</p>
+              </div>
+            )}
+            {categoriaAutomatica && (
+              <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full"
+                  style={{ backgroundColor: categoriaAutomatica.fundo, color: categoriaAutomatica.cor }}>
+                  <IconeAtual size={22} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs text-muted-foreground">Categoria escolhida pela IA</p>
+                  <p className="text-sm font-semibold text-foreground">{categoriaAutomatica.nome}</p>
+                </div>
+              </div>
+            )}
+            {sugestaoAtual && !categoriaAutomatica && (
+              <p className="mb-2 text-sm text-muted-foreground">A IA não conseguiu escolher uma categoria.</p>
+            )}
           </div>
+          {!buscandoCategoria && !categoriaAutomatica && (
+            <>
+              <h2 className="mb-3 text-lg font-bold text-foreground">Com o que você gastou?</h2>
+              <div className="grid grid-cols-4 gap-2.5">
+                {CATEGORIAS_GASTO.map((opcao) => {
+                  const { id, nome, cor, fundo, codigo } = opcao
+                  const { Icone } = ICONES_GASTO[codigo]
+                  const selecionada = id === categoriaManual?.id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setCategoriaManual(opcao)}
+                      aria-pressed={selecionada}
+                      className={`flex flex-col items-center gap-2 rounded-2xl border bg-card px-1 py-3 shadow-sm transition-all ${
+                        selecionada ? 'border-primary ring-2 ring-primary' : 'border-border'
+                      }`}
+                    >
+                      <span
+                        className="flex h-11 w-11 items-center justify-center rounded-full"
+                        style={{ backgroundColor: fundo, color: cor }}
+                      >
+                        <Icone size={20} aria-hidden="true" />
+                      </span>
+                      <span className="min-h-[28px] text-center text-[11px] font-bold leading-tight text-foreground">{nome}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
         </section>
       )}
-
-      {/* Observação / descrição */}
-      <section>
-        <h2 className="mb-3 text-lg font-bold text-foreground">
-          {ehGasto ? 'Quer adicionar uma observação?' : 'Descrição da entrada'}
-        </h2>
-        <input
-          type="text"
-          maxLength={200}
-          value={observacao}
-          onChange={(e) => setObservacao(e.target.value)}
-          placeholder={ehGasto ? 'Ex: Lanche depois da aula' : 'Ex: Mesada, estágio, freela'}
-          className="w-full rounded-2xl border border-border bg-card px-4 py-3.5 text-sm text-foreground outline-none focus:border-primary"
-        />
-      </section>
 
       {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
 

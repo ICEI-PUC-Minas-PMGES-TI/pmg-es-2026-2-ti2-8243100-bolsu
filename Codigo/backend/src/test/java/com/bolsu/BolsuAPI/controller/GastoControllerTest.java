@@ -4,11 +4,13 @@ import com.bolsu.BolsuAPI.configuration.ApplicationConfiguration;
 import com.bolsu.BolsuAPI.dto.ResumoGastosDTO;
 import com.bolsu.BolsuAPI.exception.GlobalExceptionHandler;
 import com.bolsu.BolsuAPI.model.Gasto;
+import com.bolsu.BolsuAPI.model.IconeGasto;
 import com.bolsu.BolsuAPI.repository.GastoRepository;
 import com.bolsu.BolsuAPI.repository.UsuarioRepository;
 import com.bolsu.BolsuAPI.security.JwtUtil;
 import com.bolsu.BolsuAPI.service.AuthService;
 import com.bolsu.BolsuAPI.service.GastoService;
+import com.bolsu.BolsuAPI.service.SugestaoGastoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -78,10 +81,75 @@ class GastoControllerTest {
         mvc.perform(get("/gastos/resumo")).andExpect(status().isUnauthorized());
         mvc.perform(post("/gastos").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"categoria\":\"Lazer\",\"valor\":10}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/gastos/sugestao-icone").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Uber\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/gastos/sugestao-categoria").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"titulo\":\"Uber\"}")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/gastos/g1")).andExpect(status().isUnauthorized());
         verify(service, never()).getAll(any());
         verify(service, never()).add(any(), any());
         verify(service, never()).delete(any(), any());
+    }
+
+    @Test
+    void sugereCategoriaEIconeParaUmTituloValido() throws Exception {
+        var sugestoes = context.getBean(SugestaoGastoService.class);
+        when(sugestoes.sugerir("Uber para a faculdade"))
+                .thenReturn(Optional.of(new SugestaoGastoService.Sugestao("Transporte", IconeGasto.CARRO)));
+
+        mvc.perform(post("/gastos/sugestao-categoria").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"titulo":"Uber para a faculdade"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("Transporte"))
+                .andExpect(jsonPath("$.icone").value("CARRO"));
+
+        mvc.perform(post("/gastos/sugestao-icone").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"titulo":"Uber para a faculdade"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icone").value("CARRO"));
+    }
+
+    @Test
+    void retorna204QuandoNaoHaSugestaoE400ParaTituloEmBranco() throws Exception {
+        var sugestoes = context.getBean(SugestaoGastoService.class);
+        when(sugestoes.sugerir("Uber")).thenReturn(Optional.empty());
+        when(sugestoes.sugerir("Almoço"))
+                .thenReturn(Optional.of(new SugestaoGastoService.Sugestao(null, IconeGasto.REFEICAO)));
+
+        mvc.perform(post("/gastos/sugestao-categoria").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"titulo\":\"Uber\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/gastos/sugestao-categoria").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"titulo\":\"Almoço\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/gastos/sugestao-categoria").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"titulo\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        verify(sugestoes, never()).sugerir("   ");
+    }
+
+    @Test
+    void salvaIconeDoCatalogoERecusaCodigosDesconhecidos() throws Exception {
+        when(service.add(any(), eq("usuario-1"))).thenAnswer(i -> i.getArgument(0));
+        mvc.perform(post("/gastos").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoria\":\"Transporte\",\"valor\":10,\"icone\":\"CARRO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.icone").value("CARRO"));
+        ArgumentCaptor<Gasto> enviado = ArgumentCaptor.forClass(Gasto.class);
+        verify(service).add(enviado.capture(), eq("usuario-1"));
+        assertThat(enviado.getValue().getIcone()).isEqualTo(IconeGasto.CARRO);
+
+        mvc.perform(post("/gastos").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoria\":\"Transporte\",\"valor\":10,\"icone\":\"DESCONHECIDO\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     // ---- GET /gastos
@@ -299,8 +367,12 @@ class GastoControllerTest {
 
     @Configuration
     @EnableWebMvc
-    @Import({ApplicationConfiguration.class, GastoController.class, GlobalExceptionHandler.class})
+    @Import({ApplicationConfiguration.class, GastoController.class, SugestaoGastoController.class,
+            GlobalExceptionHandler.class})
     static class TestConfiguration {
+        @Bean
+        SugestaoGastoService sugestaoGastoService() { return mock(SugestaoGastoService.class); }
+
         @Bean
         GastoService gastoService() { return mock(GastoService.class); }
 

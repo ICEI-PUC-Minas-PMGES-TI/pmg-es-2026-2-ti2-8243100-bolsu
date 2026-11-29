@@ -110,7 +110,7 @@ public class ApplicationConfiguration {
             @Override
             public void addCorsMappings(CorsRegistry registry){
                 registry.addMapping("/**") // Aplica a todas as rotas
-                        .allowedOrigins("https://bolsu-eight.vercel.app/") // Frontend local
+                        .allowedOrigins("https://bolsu-eight.vercel.app/", "http://localhost:3000") // Frontend local
                         .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
                         .allowCredentials(true);

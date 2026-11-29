@@ -33,8 +33,9 @@ public class GastoController {
     @PostMapping
     public ResponseEntity<Gasto> add(@Valid @RequestBody GastoDTO dto, Principal principal) {
         LocalDate data = dto.data() != null ? dto.data() : LocalDate.now();
-        Gasto gasto = gastoService.add(new Gasto(dto.categoria(), dto.valor(), data, dto.descricao()), principal.getName());
-        return ResponseEntity.ok(gasto);
+        Gasto gasto = new Gasto(dto.categoria(), dto.valor(), data, dto.descricao());
+        gasto.setIcone(dto.icone());
+        return ResponseEntity.ok(gastoService.add(gasto, principal.getName()));
     }
 
     @DeleteMapping("/{id}")

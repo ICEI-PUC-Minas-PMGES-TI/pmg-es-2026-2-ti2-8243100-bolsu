@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, type LucideIcon } from 'lucide-react'
 import { apiFetch, apiJson } from '../lib/api'
+import { ICONES_GASTO, codigoIconeValido, iconeDaCategoria } from '../lib/icones-gasto'
 import { reais } from '../lib/resumo-mes'
 
-type GastoReg = { id: string; categoria?: string; valor: number; data?: string; descricao?: string }
+type GastoReg = { id: string; categoria?: string; valor: number; data?: string; descricao?: string; icone?: string | null }
 type EntradaReg = { id: string; descricao?: string; valor: number; data?: string }
-type Registro = { tipo: 'gasto' | 'entrada'; id: string; titulo: string; valor: number; data: string; descricao: string }
+type Registro = {
+  tipo: 'gasto' | 'entrada'
+  id: string
+  titulo: string
+  valor: number
+  data: string
+  descricao: string
+  categoria?: string
+  Icone?: LucideIcon
+}
 
 const dataCurta = (iso: string) => (iso ? iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/') : '')
 const paraNumero = (texto: string) => Number(texto.trim().replace(/\./g, '').replace(',', '.'))
@@ -41,9 +51,14 @@ export function RegistrosRecentes({ limite = 15 }: { limite?: number }) {
   const entradasQ = useQuery({ queryKey: ['gastos', 'entradas'], queryFn: () => apiJson<EntradaReg[]>('/entradas'), retry: false })
 
   const registros: Registro[] = [
-    ...(gastosQ.data ?? []).map((g): Registro => ({
-      tipo: 'gasto', id: g.id, titulo: g.categoria || 'Gasto', valor: g.valor, data: g.data ?? '', descricao: g.descricao ?? '',
-    })),
+    ...(gastosQ.data ?? []).map((g): Registro => {
+      const codigo = codigoIconeValido(g.icone) ? g.icone : iconeDaCategoria(g.categoria)
+      return {
+        tipo: 'gasto', id: g.id, titulo: g.descricao?.trim() || g.categoria || 'Gasto',
+        valor: g.valor, data: g.data ?? '', descricao: g.descricao ?? '', categoria: g.categoria,
+        Icone: ICONES_GASTO[codigo].Icone,
+      }
+    }),
     ...(entradasQ.data ?? []).map((e): Registro => ({
       tipo: 'entrada', id: e.id, titulo: e.descricao || 'Entrada', valor: e.valor, data: e.data ?? '', descricao: e.descricao ?? '',
     })),
@@ -137,12 +152,19 @@ export function RegistrosRecentes({ limite = 15 }: { limite?: number }) {
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-foreground">{r.titulo}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {r.tipo === 'gasto' ? 'Gasto' : 'Entrada'} · {dataCurta(r.data)}
-                      {r.tipo === 'gasto' && r.descricao ? ` · ${r.descricao}` : ''}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {r.Icone && (
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <r.Icone size={17} aria-hidden="true" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-foreground">{r.titulo}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {r.tipo === 'gasto' ? 'Gasto' : 'Entrada'} · {dataCurta(r.data)}
+                        {r.categoria && r.categoria !== r.titulo ? ` · ${r.categoria}` : ''}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <span className={`mr-1 text-sm font-bold ${r.tipo === 'entrada' ? 'text-success' : 'text-foreground'}`}>
