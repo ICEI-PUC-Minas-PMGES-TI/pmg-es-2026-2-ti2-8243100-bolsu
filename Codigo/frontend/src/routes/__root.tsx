@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { useNotificacoes } from '../lib/notificacoes'
+import { Bell } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { HeadContent, Scripts, createRootRouteWithContext, Outlet, Link, useLocation, useNavigate } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
@@ -60,6 +62,7 @@ function RootLayout() {
         <NavItem to="/cadastro-gasto" icon={<PlusCircle size={22} />} label="Registrar gasto" desktopOnly />
         <NavItem to="/orcamento" icon={<ChartPie size={22} />} label="Orçamento" desktopOnly />
         <NavItem to="/gastos_compartilhados" icon={<Users size={22} />} label="Compartilhados" desktopOnly />
+        <NotificacoesMenu />
         <p className="navigation-caption navigation-section">SEUS OBJETIVOS</p>
         <NavItem to="/missoes" icon={<Target size={22} />} label="Missões" />
         <NavItem to="/metas" icon={<Flag size={22} />} label="Metas" />
@@ -113,4 +116,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   )
+}
+
+function NotificacoesMenu() {
+  const { data } = useNotificacoes()
+  const novas = data?.filter(item => !item.lida).length ?? 0
+  return <NavItem to="/notificacoes" icon={<span className="relative"><Bell size={22} />{novas > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-emerald-600 px-1 text-[10px] text-white">{novas}</span>}</span>} label="Notificações" />
 }

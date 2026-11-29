@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
 import {
+  Bell,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
 import { apiJson } from '../lib/api'
 
 export const Route = createFileRoute('/gastos_compartilhados')({
+  validateSearch: (search: Record<string, unknown>): { gasto?: string } => ({ gasto: typeof search.gasto === 'string' ? search.gasto : undefined }),
   component: GastosCompartilhados,
 })
 
@@ -79,7 +81,8 @@ function mensagemErro(erro: unknown) {
 function GastosCompartilhados() {
   const queryClient = useQueryClient()
   const [formAberto, setFormAberto] = useState(false)
-  const [detalheId, setDetalheId] = useState<string | null>(null)
+  const { gasto: gastoSelecionado } = Route.useSearch()
+  const [detalheId, setDetalheId] = useState<string | null>(gastoSelecionado ?? null)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [valor, setValor] = useState('')
@@ -103,7 +106,10 @@ function GastosCompartilhados() {
     retry: false,
   })
 
-  const atualizarPainel = () => queryClient.invalidateQueries({ queryKey: ['gastos-compartilhados'] })
+  const atualizarPainel = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['gastos-compartilhados'] }),
+    queryClient.invalidateQueries({ queryKey: ['notificacoes'] }),
+  ])
 
   const criarMutation = useMutation({
     mutationFn: (dados: { nome: string; descricao: string; valorTotal: number; participantesIds: string[] }) =>
@@ -329,8 +335,9 @@ function GastosCompartilhados() {
       {detalhe && (
         <DetalheGasto
           gasto={detalhe}
-          ocupada={pagamentoMutation.isPending || encerrarMutation.isPending}
-          erro={pagamentoMutation.isError ? mensagemErro(pagamentoMutation.error) : encerrarMutation.isError ? mensagemErro(encerrarMutation.error) : ''}
+          onAceitar={() => conviteMutation.mutate({ gastoId: detalhe.id, aceitar: true })}
+          ocupada={pagamentoMutation.isPending || encerrarMutation.isPending || conviteMutation.isPending}
+          erro={conviteMutation.isError ? mensagemErro(conviteMutation.error) : pagamentoMutation.isError ? mensagemErro(pagamentoMutation.error) : encerrarMutation.isError ? mensagemErro(encerrarMutation.error) : ''}
           onFechar={() => setDetalheId(null)}
           onAlternarPagamento={() => pagamentoMutation.mutate({ gastoId: detalhe.id, pago: !detalhe.minhaCotaPaga })}
           onEncerrar={() => {
@@ -428,17 +435,29 @@ function FormularioCriacao(props: FormularioProps) {
   )
 }
 
-function DetalheGasto({ gasto, ocupada, erro, onFechar, onAlternarPagamento, onEncerrar }: { gasto: GastoCompartilhado; ocupada: boolean; erro: string; onFechar: () => void; onAlternarPagamento: () => void; onEncerrar: () => void }) {
+function DetalheGasto({ gasto, ocupada, erro, onFechar, onAlternarPagamento, onEncerrar, onAceitar }: { onAceitar: () => void; gasto: GastoCompartilhado; ocupada: boolean; erro: string; onFechar: () => void; onAlternarPagamento: () => void; onEncerrar: () => void }) {
   return <div className="fixed inset-0 z-[70] flex items-end bg-black/40 p-0 sm:items-center sm:justify-center sm:p-5" onClick={evento => { if (evento.target === evento.currentTarget) onFechar() }}>
     <section role="dialog" aria-modal="true" aria-labelledby="detalhe-gasto-titulo" className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
       <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold text-emerald-600">{gasto.status === 'ENCERRADO' ? 'Gasto encerrado' : 'Gasto ativo'}</p><h2 id="detalhe-gasto-titulo" className="mt-1 text-xl font-bold text-neutral-900">{gasto.nome}</h2>{gasto.descricao && <p className="mt-1 text-sm text-neutral-500">{gasto.descricao}</p>}</div><button type="button" onClick={onFechar} aria-label="Fechar detalhes" className={`rounded-full p-1 text-neutral-500 ${foco}`}><X size={22} /></button></div>
       <div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-neutral-100 p-3"><p className="text-xs text-neutral-500">Valor total</p><p className="mt-1 font-bold text-neutral-900">{brl(gasto.valorTotal)}</p></div><div className="rounded-2xl bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Por pessoa</p><p className="mt-1 font-bold text-emerald-800">{brl(gasto.valorPorParticipante)}</p></div></div>
       {gasto.convitesPendentes > 0 && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">A divisão inclui {gasto.convitesPendentes} {gasto.convitesPendentes === 1 ? 'convite pendente' : 'convites pendentes'}. Se alguém recusar, a cota será recalculada.</p>}
-      <h3 className="mt-6 text-sm font-semibold text-neutral-900">Status de pagamento</h3><ul className="mt-2 divide-y divide-neutral-100 rounded-2xl border border-neutral-100 px-3">{gasto.participantes.map(participante => <li key={participante.id} className="flex items-center gap-3 py-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">{participante.nome[0]?.toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">{participante.nome}</span>{participante.status === 'PENDENTE' ? <span className="text-xs font-semibold text-amber-700">Convite pendente</span> : participante.pago ? <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={16} /> Pago</span> : <span className="text-xs font-semibold text-neutral-500">Pendente</span>}</li>)}</ul>
+      <h3 className="mt-6 text-sm font-semibold text-neutral-900">Status de pagamento</h3><ul className="mt-2 divide-y divide-neutral-100 rounded-2xl border border-neutral-100 px-3">{gasto.participantes.map(participante => <li key={participante.id} className="flex items-center gap-3 py-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">{participante.nome[0]?.toUpperCase()}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">{participante.nome}</span>{participante.status === 'PENDENTE' ? <span className="text-xs font-semibold text-amber-700">Convite pendente</span> : participante.pago ? <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={16} /> Pago</span> : <span className="text-xs font-semibold text-neutral-500">Pendente</span>}{gasto.ehCriador && gasto.status === 'ATIVO' && participante.id !== gasto.criadorId && !participante.pago && participante.status !== 'RECUSADO' && <BotaoNotificar gastoId={gasto.id} participante={participante} />}</li>)}</ul>
       {erro && <p role="alert" className="mt-4 text-sm text-red-600">{erro}</p>}
+      {gasto.meuStatus === 'PENDENTE' && gasto.status === 'ATIVO' && <button type="button" disabled={ocupada} onClick={onAceitar} className={`mt-5 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white disabled:opacity-60 ${foco}`}>Aceitar convite para confirmar pagamento</button>}
       {gasto.podeMarcarPagamento && <button type="button" disabled={ocupada} onClick={onAlternarPagamento} className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl border py-3 text-sm font-semibold disabled:opacity-60 ${gasto.minhaCotaPaga ? 'border-neutral-300 text-neutral-700' : 'border-emerald-500 bg-emerald-500 text-white'} ${foco}`}><Check size={18} />{gasto.minhaCotaPaga ? 'Desmarcar minha cota paga' : 'Marcar minha cota como paga'}</button>}
       {gasto.ehCriador && !gasto.podeEncerrar && gasto.status === 'ATIVO' && <p className="mt-4 text-center text-xs text-neutral-500">O encerramento será liberado quando todos aceitarem e marcarem suas cotas como pagas.</p>}
       {gasto.podeEncerrar && <button type="button" disabled={ocupada} onClick={onEncerrar} className={`mt-4 w-full rounded-xl bg-neutral-900 py-3 text-sm font-semibold text-white disabled:opacity-60 ${foco}`}>Encerrar gasto</button>}
     </section>
+  </div>
+}
+
+function BotaoNotificar({ gastoId, participante }: { gastoId: string; participante: Participante }) {
+  const envio = useMutation({
+    mutationFn: () => apiJson<void>(`/api/gastos-compartilhados/${encodeURIComponent(gastoId)}/participantes/${encodeURIComponent(participante.id)}/notificar`, { method: 'POST' }),
+  })
+  return <div className="max-w-32 text-right">
+    <button type="button" title={`Lembrar ${participante.nome} do pagamento pendente`} aria-label={`Notificar ${participante.nome} sobre pagamento pendente`} disabled={envio.isPending} onClick={() => envio.mutate()} className={`rounded-lg bg-amber-50 p-2 text-amber-700 hover:bg-amber-100 disabled:opacity-50 ${foco}`}><Bell size={18} /></button>
+    {envio.isSuccess && <p role="status" className="text-xs text-emerald-700">Lembrete enviado!</p>}
+    {envio.isError && <p role="alert" className="text-xs text-red-600">{mensagemErro(envio.error)}</p>}
   </div>
 }

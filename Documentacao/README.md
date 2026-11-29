@@ -43,3 +43,161 @@ O público-alvo do projeto é composto principalmente por jovens universitários
 
 ![Roteiro de Entrevistas](img/RoteiroEntrevistas.jpg)
 
+# Arquitetura e Modelo de Dados
+
+## Arquitetura
+
+O sistema utiliza uma arquitetura cliente-servidor, dividida em três partes:
+
+| Camada | Tecnologias | Responsabilidade |
+|---|---|---|
+| Frontend | React, TypeScript, TanStack Start, TanStack Router, React Query e Tailwind CSS | Exibir as telas, receber as ações do usuário e consumir a API. |
+| Backend | Java 25, Spring Boot, Spring Security e Spring Data MongoDB | Autenticar usuários, aplicar regras de negócio e acessar os dados. |
+| Banco de dados | MongoDB | Persistir usuários, registros financeiros, gastos compartilhados e notificações. |
+
+O frontend se comunica com o backend por requisições HTTP com dados em JSON. Nas operações protegidas, envia o token JWT no cabeçalho `Authorization`.
+
+```mermaid
+flowchart LR
+    U[Usuário] --> F[Frontend React]
+    F -->|HTTP e JSON| C[Controllers da API]
+    C --> S[Services: regras de negócio]
+    S --> R[Repositories]
+    R --> M[(MongoDB)]
+```
+
+No backend, o código está organizado nos seguintes pacotes:
+
+| Pacote | Finalidade |
+|---|---|
+| `controller` | Receber requisições e retornar respostas HTTP. |
+| `service` | Executar validações e regras de negócio. |
+| `repository` | Consultar e persistir documentos no MongoDB. |
+| `model` | Representar os documentos e objetos de domínio. |
+| `dto` | Definir os dados recebidos e retornados pela API. |
+| `security` | Gerar e validar tokens de autenticação. |
+| `configuration` | Configurar segurança, CORS e outros recursos. |
+| `exception` | Tratar erros e padronizar respostas. |
+
+## Modelo de dados
+
+O Bolsu utiliza um modelo não relacional, orientado a documentos. Os dados são organizados em coleções do MongoDB.
+
+| Coleção | Campos principais | Finalidade |
+|---|---|---|
+| `usuarios` | `id`, `nome_completo`, `slug`, `email`, `senha`, `celular`, `dadosAcademicos`, `dadosFinanceiros` | Armazenar a conta e as referências aos dados complementares. |
+| `dados_academicos` | `id`, `instituicao`, `campus`, `curso`, `semestre` | Armazenar o perfil acadêmico. |
+| `dados_financeiros` | `id`, `faixaRendaMensal`, `fontesRenda`, `objetivos` | Armazenar as informações financeiras do cadastro. |
+| `gastos` | `id`, `usuarioId`, `categoria`, `valor`, `data`, `descricao` | Registrar despesas pessoais. |
+| `entradas` | `id`, `usuarioId`, `descricao`, `valor`, `data` | Registrar receitas. |
+| `orcamentos` | `id`, `usuarioId`, `mes`, `limiteMensal` | Definir o orçamento mensal do usuário. |
+| `limitesCategoria` | `id`, `usuarioId`, `categoria`, `limite` | Definir limites de despesas por categoria. |
+| `metas` | `id`, `usuarioId`, `nome`, `valorDesejado`, `valorGuardado`, `prazo` | Acompanhar objetivos de economia. |
+| `missoes` | `id`, `tipo`, `titulo`, `descricao`, `objetivo`, `unidade`, `periodicidade`, `recompensaMoedas`, `ordem`, `ativa`, `nivelMinimo` | Definir os desafios disponíveis. |
+| `conclusoes_missoes` | `id`, `usuarioId`, `moedas` | Registrar conclusões de missões e recompensas. |
+| `gastos_compartilhados` | `id`, `criadorId`, `nome`, `descricao`, `valorTotal`, `status`, `participacoes`, `criadoEm`, `encerradoEm` | Armazenar as divisões entre usuários. |
+| `notificacoes` | `id`, `destinatarioId`, `gastoId`, `remetenteNome`, `criadaEm`, `lida` | Armazenar lembretes de pagamentos pendentes. |
+
+
+## Exemplos de documentos
+
+
+### Gasto pessoal
+
+```json
+{
+  "_id": "gasto-001",
+  "usuarioId": "usuario-001",
+  "categoria": "Alimentação",
+  "valor": 25.5,
+  "data": "2026-11-29",
+  "descricao": "Almoço na faculdade"
+}
+```
+
+### Meta financeira
+
+```json
+{
+  "_id": "meta-001",
+  "usuarioId": "usuario-001",
+  "nome": "Comprar um notebook",
+  "valorDesejado": 300000,
+  "valorGuardado": 75000,
+  "prazo": "2027-06-30"
+}
+```
+
+### Gasto compartilhado
+
+```json
+{
+  "_id": "compartilhado-001",
+  "criadorId": "usuario-001",
+  "nome": "Compras da república",
+  "descricao": "Produtos de limpeza",
+  "valorTotal": 120.0,
+  "status": "ATIVO",
+  "participacoes": [
+    {
+      "usuarioId": "usuario-001",
+      "status": "ACEITO",
+      "pago": true
+    },
+    {
+      "usuarioId": "usuario-002",
+      "status": "ACEITO",
+      "pago": false
+    }
+  ],
+  "criadoEm": "2026-11-29T14:00:00",
+  "encerradoEm": null
+}
+```
+
+### Notificação
+
+```json
+{
+  "_id": "compartilhado-001:usuario-002",
+  "destinatarioId": "usuario-002",
+  "gastoId": "compartilhado-001",
+  "remetenteNome": "Ana",
+  "criadaEm": "2026-11-29T17:05:00Z",
+  "lida": false
+}
+```
+
+## Principais endpoints
+
+| Método | Endpoint | Finalidade |
+|---|---|---|
+| `POST` | `/users` | Cadastrar usuário. |
+| `POST` | `/auth/login` | Autenticar usuário. |
+| `GET` | `/users/current` | Consultar o usuário autenticado. |
+| `PUT` | `/users/current/registration-configs` | Salvar informações financeiras do cadastro. |
+| `GET`, `POST` | `/gastos` | Consultar e cadastrar gastos. |
+| `DELETE` | `/gastos/{id}` | Excluir gasto. |
+| `GET` | `/resumo` | Consultar resumo financeiro mensal. |
+| `GET`, `POST` | `/entradas` | Consultar e cadastrar receitas. |
+| `PUT`, `DELETE` | `/entradas/{id}` | Atualizar e excluir receitas. |
+| `GET`, `PUT` | `/orcamento` | Consultar e definir orçamento. |
+| `GET`, `PUT` | `/limites-categoria` | Consultar e definir limites por categoria. |
+| `GET`, `POST` | `/api/metas` | Consultar e cadastrar metas. |
+| `PUT` | `/api/metas/{id}` | Atualizar uma meta. |
+| `GET` | `/api/missoes/painel` | Consultar o painel de missões. |
+| `PUT` | `/api/missoes/{id}/conclusao` | Registrar conclusão de missão. |
+| `GET`, `POST` | `/api/gastos-compartilhados` | Consultar o painel e criar uma divisão. |
+| `POST` | `/api/gastos-compartilhados/{gastoId}/convite/aceitar` | Aceitar convite. |
+| `POST` | `/api/gastos-compartilhados/{gastoId}/convite/recusar` | Recusar convite. |
+| `PATCH` | `/api/gastos-compartilhados/{gastoId}/meu-pagamento` | Atualizar a confirmação da própria cota. |
+| `POST` | `/api/gastos-compartilhados/{gastoId}/encerrar` | Encerrar gasto. |
+| `POST` | `/api/gastos-compartilhados/{gastoId}/participantes/{destinatarioId}/notificar` | Enviar lembrete. |
+| `GET` | `/api/notificacoes` | Consultar notificações do usuário. |
+| `PATCH` | `/api/notificacoes/{id}/lida` | Marcar notificação como lida. |
+
+
+# Vídeo de Apresentação
+
+[Assistir ao vídeo de demonstração](video/video-apresentacao-bolsu.mp4)
+
