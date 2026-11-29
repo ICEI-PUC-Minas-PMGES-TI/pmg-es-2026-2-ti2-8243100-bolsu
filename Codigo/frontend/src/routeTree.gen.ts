@@ -19,6 +19,7 @@ import { Route as InicioRouteImport } from './routes/inicio'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MetasRouteImport } from './routes/metas'
 import { Route as MissoesRouteImport } from './routes/missoes'
+import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as OrcamentoRouteImport } from './routes/orcamento'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as TesteRouteImport } from './routes/teste'
@@ -73,6 +74,11 @@ const MissoesRoute = MissoesRouteImport.update({
   path: '/missoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotificacoesRoute = NotificacoesRouteImport.update({
+  id: '/notificacoes',
+  path: '/notificacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrcamentoRoute = OrcamentoRouteImport.update({
   id: '/orcamento',
   path: '/orcamento',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/metas': typeof MetasRoute
   '/missoes': typeof MissoesRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/orcamento': typeof OrcamentoRoute
   '/perfil': typeof PerfilRoute
   '/teste': typeof TesteRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/metas': typeof MetasRoute
   '/missoes': typeof MissoesRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/orcamento': typeof OrcamentoRoute
   '/perfil': typeof PerfilRoute
   '/teste': typeof TesteRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/metas': typeof MetasRoute
   '/missoes': typeof MissoesRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/orcamento': typeof OrcamentoRoute
   '/perfil': typeof PerfilRoute
   '/teste': typeof TesteRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/metas'
     | '/missoes'
+    | '/notificacoes'
     | '/orcamento'
     | '/perfil'
     | '/teste'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/metas'
     | '/missoes'
+    | '/notificacoes'
     | '/orcamento'
     | '/perfil'
     | '/teste'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/metas'
     | '/missoes'
+    | '/notificacoes'
     | '/orcamento'
     | '/perfil'
     | '/teste'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MetasRoute: typeof MetasRoute
   MissoesRoute: typeof MissoesRoute
+  NotificacoesRoute: typeof NotificacoesRoute
   OrcamentoRoute: typeof OrcamentoRoute
   PerfilRoute: typeof PerfilRoute
   TesteRoute: typeof TesteRoute
@@ -271,6 +284,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MissoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notificacoes': {
+      id: '/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/notificacoes'
+      preLoaderRoute: typeof NotificacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/orcamento': {
       id: '/orcamento'
       path: '/orcamento'
@@ -306,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MetasRoute: MetasRoute,
   MissoesRoute: MissoesRoute,
+  NotificacoesRoute: NotificacoesRoute,
   OrcamentoRoute: OrcamentoRoute,
   PerfilRoute: PerfilRoute,
   TesteRoute: TesteRoute,

@@ -108,3 +108,8 @@
   .profile-page dl > * { margin:0; }
 }
 @media (prefers-reduced-motion:reduce) { .app-nav-item { transition:none; } }
+
+@media (max-width:1023px) {
+  .app-navigation .app-nav-item { flex:1; padding-inline:3px; }
+  .app-navigation .app-nav-item > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+}
