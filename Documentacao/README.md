@@ -197,6 +197,39 @@ O Bolsu utiliza um modelo não relacional, orientado a documentos. Os dados são
 | `PATCH` | `/api/notificacoes/{id}/lida` | Marcar notificação como lida. |
 
 
+# Deploy
+
+O deploy da aplicação foi dividido entre duas plataformas: o Render para hospedar o backend e a Vercel para disponibilizar o frontend. Dessa forma, a interface acessada pelos usuários e a API responsável pelas regras de negócio são executadas em ambientes separados, comunicando-se por meio de requisições HTTP.
+
+No Render, o backend foi publicado utilizando Docker para padronizar o ambiente de compilação e execução da aplicação Java. O Dockerfile possui duas etapas: a primeira utiliza Maven e Java 25 para baixar as dependências e gerar o arquivo JAR; a segunda utiliza uma imagem com o ambiente de execução Java, recebe o JAR gerado e inicia a aplicação. Essa organização mantém as ferramentas de compilação fora da imagem final utilizada para executar o backend.
+
+O frontend foi publicado na Vercel, que disponibiliza a interface web para acesso pelo navegador. As variáveis de ambiente foram aplicadas separadamente em cada uma das plataformas, conforme as necessidades das aplicações, permitindo configurar os serviços para o ambiente de produção.
+
+Para permitir a comunicação entre as aplicações hospedadas em endereços diferentes, o CORS do backend foi configurado apontando para o endereço do frontend na Vercel. Essa configuração permite que o navegador realize as requisições da interface para a API. Além disso, o IP do backend foi incluído na lista de acesso permitida do MongoDB, autorizando a conexão do serviço hospedado no Render com o banco de dados.
+
+O arquivo `Codigo/backend/Dockerfile` utilizado no deploy contém:
+
+```dockerfile
+FROM maven:3.9-eclipse-temurin-25 AS build
+
+WORKDIR /app
+
+COPY pom.xml .
+RUN mvn dependency:go-offline
+
+COPY src ./src
+RUN mvn clean package -DskipTests
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app
+COPY --from=build /app/target/*.jar app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
 # Vídeo de Apresentação
 
 [Assistir ao vídeo de demonstração](video/video-apresentacao-bolsu.mp4)
