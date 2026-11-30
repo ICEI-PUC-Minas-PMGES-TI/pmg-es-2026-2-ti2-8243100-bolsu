@@ -19,4 +19,11 @@ Solução digital para auxiliar jovens universitários no controle e planejament
 
 ## Instruções de utilização
 
-[Assim que a primeira versão do sistema estiver disponível, deverá complementar com as instruções de utilização. Descreva como instalar eventuais dependências e como executar a aplicação.]
+Para executar o Bolsu localmente, instale o **JDK 25**, o **Node.js 22.18 ou superior** e tenha uma instância do **MongoDB** disponível.
+
+1. Configure a conexão com o MongoDB na propriedade `spring.mongodb.uri` do arquivo `Codigo/backend/src/main/resources/application.properties`.
+2. Na pasta `Codigo/backend`, execute `.\mvnw.cmd spring-boot:run` no Windows ou `./mvnw spring-boot:run` no Linux/macOS. As dependências serão baixadas automaticamente.
+3. Em outro terminal, acesse `Codigo/frontend`, copie `.env.example` para `.env` e execute `npm ci` seguido de `npm run dev`.
+4. Acesse http://localhost:3000 no navegador, crie uma conta e faça login para começar a registrar e acompanhar seus gastos.
+
+Mantenha os dois terminais em execução durante o uso da aplicação.
